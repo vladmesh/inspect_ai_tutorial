@@ -10,8 +10,9 @@ Publishing (all fast-forward, no --force anywhere):
   * Mode `pr` (default, required while `colab` is a protected branch): push the commit to
     a bot branch `automation/colab-sync-<sha>` and open ONE pull request into `colab`.
     While that PR is open, later runs add commits to the same branch and update the PR,
-    so there are never duplicate sync PRs. PRs opened with GITHUB_TOKEN do not trigger
-    `pull_request` workflows, so the workflow reports the required `notebooks` check
+    so there are never duplicate sync PRs. Pushes by GITHUB_TOKEN do not run
+    `pull_request` workflows on the sync PR (GitHub at most lists them as awaiting
+    approval), so the workflow reports the required `notebooks` check
     itself (a check run on the sync commit, from the check_notebooks.py run it just did).
   * Mode `push`: fast-forward `colab` directly. Falls back to a PR when `colab` has
     changes the generator did not make, when a sync PR is already open, or when the
@@ -211,8 +212,9 @@ def pr_body(source_sha: str, foreign: list[str], run_url: str, drift: list[str] 
         f"- Source: `main` @ {source_sha}",
         f"- Workflow run: {run_url}" if run_url else "- Workflow run: (local)",
         f"- The required `{CHECK_NAME}` check is reported by the sync workflow, which ran "
-        "`scripts/check_notebooks.py` on these notebooks (pull requests opened by `GITHUB_TOKEN` "
-        "do not trigger `pull_request` workflows).",
+        "`scripts/check_notebooks.py` on these notebooks (commits pushed by `GITHUB_TOKEN` "
+        "do not run `pull_request` workflows; if GitHub lists *Notebook checks* as awaiting "
+        "approval here, approving it is optional).",
         "- Any merge method works (merge commit, squash or rebase).",
     ]
     return "\n".join(lines) + "\n"
