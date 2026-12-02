@@ -11,3 +11,4 @@
 - Make content changes on `main`; they reach Colab automatically.
 - To change something only Colab users see (setup cells, pip flags, Colab notes), edit [colab/rules.toml](colab/rules.toml) or a file in [colab/cells/](colab/cells/) in your PR to `main`. Preview the result with `python scripts/make_colab.py --out /tmp/colab-preview`.
 - The PR checks run the generator, so a change on `main` that breaks a Colab rule fails before the merge. Details and troubleshooting: [colab/README.md](colab/README.md).
+
