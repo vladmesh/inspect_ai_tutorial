@@ -18,7 +18,9 @@ jobs:
         with: {ref: colab, path: colab}
       - uses: actions/setup-python@v6
         with: {python-version: "3.12"}
-      - run: python -m pip install -q nbclient nbformat ipykernel requests && python -m ipykernel install --user --name python3
+      - run: |
+          # Colab preinstalls these; a bare runner does not.
+          python -m pip install -q nbclient nbformat ipykernel requests ipywidgets matplotlib pandas numpy scipy seaborn && python -m ipykernel install --user --name python3
       - name: Execute Colab setup cells of the generated notebook
         working-directory: colab
         run: python ../harness/smoke/colab_smoke.py ${{ matrix.nb }}.ipynb
