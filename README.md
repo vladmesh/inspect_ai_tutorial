@@ -271,3 +271,4 @@ Tip: Models are prone to forgetting information from the middle of their context
 
 If you have any questions, comments, ideas, or feedback—including ideas for extending the existing notebooks or creating new ones on this or entirely different topics—feel free to come chat with us on [Discord](https://discord.gg/xdFw32jcv3), or contact me via [email](mailto:alexgorb2002@gmail.com).
 
+
