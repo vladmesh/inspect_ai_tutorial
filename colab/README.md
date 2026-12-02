@@ -62,9 +62,12 @@ The repository variable `COLAB_SYNC_MODE` sets the mode for automatic runs.
   so the workflow pushes the generated commit to `automation/colab-sync-<sha>` and opens a
   pull request into `colab`. While that PR is open, later pushes to `main` add commits to
   the same branch and update the PR, so there is never more than one sync PR. A sync PR
-  that is no longer needed (colab already matches) is closed. Merge it with any method.
-- **The `notebooks` check.** Pull requests opened with `GITHUB_TOKEN` do not start
-  `pull_request` workflows, so *Notebook checks* never runs on a sync PR by itself. The sync
+  that is no longer needed (colab already matches) is closed. Merge it with any method; the
+  next run deletes the bot branches of merged or closed sync PRs (a branch with a human
+  commit on top is kept).
+- **The `notebooks` check.** GitHub does not run `pull_request` workflows for commits pushed
+  with `GITHUB_TOKEN` (at most it lists *Notebook checks* as awaiting approval), so it never
+  runs on a sync PR by itself. The sync
   workflow has already run `scripts/check_notebooks.py` (Colab mode) on exactly the notebooks
   it commits and stops on any error, so it reports that result as the `notebooks` check run
   on the sync commit (`checks: write`); that satisfies the required check.
