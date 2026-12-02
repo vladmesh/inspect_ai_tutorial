@@ -14,6 +14,8 @@ Publishing (all fast-forward, no --force anywhere):
     `pull_request` workflows on the sync PR (GitHub at most lists them as awaiting
     approval), so the workflow reports the required `notebooks` check
     itself (a check run on the sync commit, from the check_notebooks.py run it just did).
+  * Bot branches of merged or closed sync PRs are deleted on the next run (unless a human
+    commit sits on top).
   * Mode `push`: fast-forward `colab` directly. Falls back to a PR when `colab` has
     changes the generator did not make, when a sync PR is already open, or when the
     push is rejected (branch protection, or `colab` moved meanwhile).
@@ -158,7 +160,28 @@ class Repo:
             return False
         out = self.gh_run("api", f"repos/{self.repo}/commits/{sha}/check-runs?check_name={CHECK_NAME}",
                           "--jq", ".total_count", mutate=False, check=False)
-        return out.strip() not in ("", "0")
+        # Only a positive count means "reported": an API error must lead to posting, not skipping.
+        return out.strip().isdigit() and int(out.strip()) > 0
+
+    def delete_merged_sync_branches(self, prefix: str, keep: set[str]) -> None:
+        """Delete bot branches of sync PRs that are no longer open (merged or closed).
+
+        Only branches whose last commit was made by the generator are deleted; a branch with a
+        human commit on top is left for its author.
+        """
+        refs = self.git("for-each-ref", "--format=%(refname)", f"refs/remotes/{self.remote}/{prefix}*").stdout
+        for ref in refs.split():
+            branch = ref.removeprefix(f"refs/remotes/{self.remote}/")
+            if branch in keep or not is_generated(self.message(ref)):
+                continue
+            if self.dry_run:
+                log("notice", f"dry run: would delete merged sync branch {branch}")
+                continue
+            proc = self.git("push", self.remote, "--delete", branch, check=False)
+            if proc.returncode:
+                log("warning", f"could not delete old sync branch {branch}: {proc.stderr.strip()}")
+            else:
+                log("notice", f"deleted old sync branch {branch}")
 
 
 def is_generated(msg: str) -> bool:
@@ -231,6 +254,9 @@ def post_check_run(r: Repo, sha: str, report: Path | None) -> None:
     if not r.repo:
         log("warning", "no --repo / GITHUB_REPOSITORY: not posting the notebooks check run")
         return
+    if r.dry_run:
+        log("notice", f"dry run: would report the `{CHECK_NAME}` check on {sha[:7]}")
+        return
     if r.has_check_run(sha):
         log("notice", f"`{CHECK_NAME}` check already reported for {sha[:7]}")
         return
@@ -287,6 +313,7 @@ def sync(args) -> int:
     if len(open_prs) > 1:
         log("warning", "several open sync PRs: " + ", ".join(p["url"] for p in open_prs)
             + f"; updating #{open_prs[0]['number']}, close the others")
+    r.delete_merged_sync_branches(args.prefix, {p["headRefName"] for p in open_prs})
 
     if r.tree_of(colab_sha) == tree:
         log("notice", f"{args.colab_branch} is already up to date with main {source_sha[:7]}")

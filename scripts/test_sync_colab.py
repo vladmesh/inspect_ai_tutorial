@@ -51,6 +51,8 @@ elif args[:2] == ["pr", "comment"]:
     state["prs"][int(args[2]) - 1]["comments"].append(opt("--body")); save()
 elif args[:3] == ["api", "-X", "POST"] and args[3].endswith("/check-runs"):
     state["check_runs"].append(json.load(open(opt("--input")))); save()
+elif args[0] == "api" and "/check-runs" in args[1] and state.get("check_query_fails"):
+    print("null"); sys.exit(1)  # like gh on an API error with --jq
 elif args[0] == "api" and "/check-runs" in args[1]:
     sha = args[1].split("/commits/")[1].split("/")[0]
     print(sum(1 for c in state["check_runs"] if c["head_sha"] == sha))
@@ -164,7 +166,7 @@ class World:
         self.gen.mkdir(exist_ok=True)
         (self.gen / "a.ipynb").write_text(json.dumps(main_nb, indent=1) + "\n")
 
-    def sync(self, mode="pr"):
+    def sync(self, mode="pr", extra=()):
         self.generate()
         old = os.getcwd()
         os.chdir(self.work)
@@ -174,7 +176,7 @@ class World:
         os.environ["BOT_PUSH"] = "1"
         try:
             return sync_colab.main(["--generated", str(self.gen), "--mode", mode, "--repo", "o/r",
-                                    "--gh", str(self.gh)])
+                                    "--gh", str(self.gh), *extra])
         finally:
             os.environ.clear()
             os.environ.update(saved_env)
@@ -257,9 +259,12 @@ class SyncFlow(unittest.TestCase):
         w.merge_pr(w.open_prs()[0])
         w.protect()
         merged = w.remote_sha("colab")
+        merged_branch = w.gh_state()["prs"][0]["head"]
         self.assertEqual(w.sync(), 0)
         self.assertEqual(w.remote_sha("colab"), merged)
         self.assertEqual(w.open_prs(), [])
+        # ... except deleting the merged PR's bot branch.
+        self.assertEqual(w.rgit("branch", "--list", merged_branch), "")
 
         # 5. main moves again: a new PR, and this time no "hand edits" warning.
         w.advance_main("print(3)")
@@ -325,6 +330,37 @@ class SyncFlow(unittest.TestCase):
         self.assertEqual(w.sync(), 1)
         self.assertEqual(w.remote_sha(pr["head"]), human)
         self.assertTrue(any("not made by the generator" in c for c in w.gh_state()["prs"][0]["comments"]))
+        # The maintainer closes that PR and reruns: a fresh PR, and the human branch is kept.
+        state = w.gh_state()
+        state["prs"][0]["state"] = "closed"
+        w.state.write_text(json.dumps(state))
+        self.assertEqual(w.sync(), 0)
+        self.assertEqual(w.remote_sha(pr["head"]), human)
+        self.assertEqual(len(w.open_prs()), 1)
+        self.assertNotEqual(w.open_prs()[0]["head"], pr["head"])
+
+    def test_check_run_is_posted_when_the_lookup_fails(self):
+        w = self.w
+        state = w.gh_state()
+        state["check_query_fails"] = True
+        w.state.write_text(json.dumps(state))
+        self.assertEqual(w.sync(), 0)
+        self.assertEqual(len(w.gh_state()["check_runs"]), 1)
+
+    def test_dry_run_changes_nothing(self):
+        w = self.w
+        w.protect()
+        refs_before = w.rgit("for-each-ref")
+        self.assertEqual(w.sync(extra=["--dry-run"]), 0)
+        self.assertEqual(w.rgit("for-each-ref"), refs_before)
+        self.assertEqual(w.gh_state()["prs"], [])
+        self.assertEqual(w.gh_state()["check_runs"], [])
+        # A merged sync branch is only reported, not deleted, in a dry run.
+        self.assertEqual(w.sync(), 0)
+        w.merge_pr(w.open_prs()[0])
+        refs_before = w.rgit("for-each-ref")
+        self.assertEqual(w.sync(extra=["--dry-run"]), 0)
+        self.assertEqual(w.rgit("for-each-ref"), refs_before)
 
     def test_stale_sync_pr_is_closed_when_colab_already_matches(self):
         w = self.w
