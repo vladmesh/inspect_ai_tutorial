@@ -195,7 +195,7 @@ class Notebooks(unittest.TestCase):
         _, report = sb.run()
         self.assertEqual(len(report.errors), 2)
         self.assertIn("t.ipynb step 1 (insert_after)", report.errors[0])
-        self.assertIn("found no", report.errors[0])
+        self.assertIn("found none", report.errors[0])
         self.assertIn("found 2 (cell 0, cell 3)", report.errors[1])
 
     def test_missing_overlay_file_and_unknown_op_fail(self):

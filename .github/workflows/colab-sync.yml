@@ -75,6 +75,17 @@ jobs:
           uv run python scripts/sync_colab.py --generated "$RUNNER_TEMP/colab" \
             --check-report "$RUNNER_TEMP/check-report.txt" "${args[@]}"
 
+      - name: Close the failure issue
+        if: success() && inputs.dry_run != true
+        continue-on-error: true  # housekeeping only; never turns a good sync red
+        run: |
+          title="Colab sync failed"
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_issues)" != "true" ]; then exit 0; fi
+          for number in $(gh issue list --state open --search "in:title \"$title\"" --json number,title \
+              --jq "map(select(.title == \"$title\")) | .[].number"); do
+            gh issue close "$number" --comment "Fixed: the colab sync for main @ $(git rev-parse --short HEAD) succeeded ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
+          done
+
       - name: Report failure in an issue
         if: failure()
         run: |
@@ -86,7 +97,7 @@ jobs:
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           body="The colab sync for main @ $(git rev-parse --short HEAD) failed: $url
 
-          The \`colab\` branch was not changed. Open the run for the error; colab/README.md (Troubleshooting) lists the usual causes. After fixing, rerun the workflow (Actions → Colab sync → Run workflow) or push to main; close this issue when the sync succeeds."
+          The \`colab\` branch was not changed. Open the run for the error; colab/README.md (Troubleshooting) lists the usual causes. After fixing, rerun the workflow (Actions → Colab sync → Run workflow) or push to main; the next successful sync closes this issue."
           number=$(gh issue list --state open --search "in:title \"$title\"" --json number,title \
             --jq "map(select(.title == \"$title\")) | .[0].number // empty")
           if [ -n "$number" ]; then

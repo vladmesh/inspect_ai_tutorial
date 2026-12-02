@@ -88,11 +88,12 @@ The repository variable `COLAB_SYNC_MODE` sets the mode for automatic runs.
 ## Troubleshooting
 
 A failed sync leaves `colab` unchanged, marks the run red and opens (or comments on) an
-issue titled **Colab sync failed**. Open the run; the error says which rule failed.
+issue titled **Colab sync failed**; the next successful sync closes that issue. Open the
+run; the error says which rule failed.
 
 | Error in the run | Cause | Fix |
 |---|---|---|
-| `match '…' must select exactly one … cell on main, found no` | A cell the rule anchors to was rewritten or removed on `main`. | Update `match` in `colab/rules.toml` (or drop the rule) in a PR to `main`. |
+| `match '…' must select exactly one … cell on main, found none` | A cell the rule anchors to was rewritten or removed on `main`. | Update `match` in `colab/rules.toml` (or drop the rule) in a PR to `main`. |
 | `… found 2 (cell 3, cell 68)` | The anchor became ambiguous. | Make `match` more specific. |
 | `expected exactly one %pip install line` / `unsupported pip flag` | The setup cell's install line changed shape. | Keep one `%pip install` line with plain package specs, or extend `scripts/make_colab.py`. |
 | `main pins 'x' and colab/rules.toml adds 'y'` | `main` now pins a package that the Colab rule also pins. | Reconcile: remove or change the `extra` entry. |
@@ -104,6 +105,7 @@ issue titled **Colab sync failed**. Open the run; the error says which rule fail
 | `refusing to allow a GitHub App to create or update workflow … without workflows permission` | A sync commit changed `.github/workflows/` (should not happen: the sync keeps `colab`'s copies). | Report it; meanwhile update the workflow file on `colab` by hand. |
 | `workflow files differ between main and colab` (warning) | A workflow changed on `main`. | Optional: port it to `colab` in a maintainer PR. |
 | `gh pr create` fails with "GitHub Actions is not permitted to create … pull requests" | Repository setting. | Settings → Actions → General → enable "Allow GitHub Actions to create and approve pull requests". |
+| Sync PR lists *Notebook checks* as "awaiting approval" (or a failed check suite with no jobs after the merge) | GitHub does not run `pull_request` workflows for commits pushed by `GITHUB_TOKEN`. | Nothing to do: the required `notebooks` check is already reported by the sync. Approving the run is optional. |
 | Sync PR shows the "content the generator did not produce" warning | `colab` was edited by hand (or this is the first sync). | Port anything still needed to `colab/`, then merge. |
 
 The same checks run on every PR to `main` ("Colab generator dry run" in *Notebook checks*),

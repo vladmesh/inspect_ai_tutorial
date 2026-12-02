@@ -100,7 +100,7 @@ def find_cell(cells: list[dict], pattern: str, cell_type: str | None, what: str)
             and regex.search(cell_source(c))]
     if len(hits) != 1:
         kind = f"{cell_type} " if cell_type else ""
-        found = "no" if not hits else f"{len(hits)} ({', '.join(f'cell {i}' for i in hits)})"
+        found = "none" if not hits else f"{len(hits)} ({', '.join(f'cell {i}' for i in hits)})"
         raise RuleError(f"{what}: match {pattern!r} must select exactly one {kind}cell on main, "
                         f"found {found}. Update colab/rules.toml to the new notebook layout.")
     return hits[0]
